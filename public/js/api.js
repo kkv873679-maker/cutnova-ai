@@ -12,6 +12,7 @@ export function isServerOnline() {
 export function resolveAssetUrl(url) {
   if (!url) return '';
   if (/^(https?:|blob:|data:)/i.test(url)) return url;
+  if (!url.startsWith('/')) return url;
   return `${API_BASE}${url}`;
 }
 

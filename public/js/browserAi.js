@@ -244,12 +244,34 @@ export async function browserGenerateMotionVideo({ prompt, scenes = [], theme = 
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Animated accent ring
-      ctx.strokeStyle = theme === 'cartoon_pappu' ? '#ffd60a' : '#00e5ff';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(w / 2, h * 0.36, 48 + Math.sin(t * 3) * 8, 0, Math.PI * 2);
-      ctx.stroke();
+      // Theme Hero Visuals (Cartoon Pappu character or Glowing Cyber Ring)
+      if (theme === 'cartoon_pappu') {
+        const cy = h * 0.36 + Math.sin(t * 6) * 5;
+        ctx.fillStyle = '#2eb25c';
+        ctx.fillRect(0, h * 0.56, w, h * 0.44);
+        ctx.fillStyle = '#fe445c';
+        ctx.beginPath();
+        ctx.roundRect(w / 2 - 34, cy + 24, 68, 72, 16);
+        ctx.fill();
+        ctx.fillStyle = '#ffd4ae';
+        ctx.beginPath();
+        ctx.arc(w / 2, cy, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1c1e2a';
+        ctx.beginPath();
+        ctx.arc(w / 2 - 12, cy - 6, 4, 0, Math.PI * 2);
+        ctx.arc(w / 2 + 12, cy - 6, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#b92430';
+        const mh = 5 + Math.abs(Math.sin(t * 14)) * 8;
+        ctx.fillRect(w / 2 - 10, cy + 12, 20, mh);
+      } else {
+        ctx.strokeStyle = '#00e5ff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(w / 2, h * 0.36, 48 + Math.sin(t * 3) * 8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Caption box
       const cap = String(sceneTexts[idx]);

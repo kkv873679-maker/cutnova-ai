@@ -7,6 +7,7 @@ const {
   EXPORTS_DIR,
   MEDIA_DIR,
   PROJECTS_DIR,
+  PUBLIC_DIR,
   SAMPLES_DIR,
   THUMBS_DIR,
 } = require('./config');
@@ -99,9 +100,26 @@ async function registerMediaFile(filePath, displayName, source = 'upload') {
   return record;
 }
 
+function readBundledPacks() {
+  try {
+    const manifestPath = path.join(PUBLIC_DIR, 'packs', 'manifest.json');
+    if (!fs.existsSync(manifestPath)) return [];
+    const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    return (raw.items || []).map((item) => ({
+      ...item,
+      filePath: path.join(PUBLIC_DIR, item.url),
+      url: item.url.startsWith('/') ? item.url : `/${item.url}`,
+      thumbUrl: item.thumbUrl ? (item.thumbUrl.startsWith('/') ? item.thumbUrl : `/${item.thumbUrl}`) : null,
+      isPack: true,
+    })).filter((m) => fs.existsSync(m.filePath));
+  } catch {
+    return [];
+  }
+}
+
 function listMedia() {
   const stored = readIndex().filter((m) => m.filePath && fs.existsSync(m.filePath));
-  return [...stored, ...builtinSamplesCache];
+  return [...stored, ...readBundledPacks(), ...builtinSamplesCache];
 }
 
 function resolveMediaById(id) {

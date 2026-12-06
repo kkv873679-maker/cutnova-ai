@@ -504,8 +504,9 @@ async function renderProjectToMp4(project, resolveMedia, outPath, onProgress = (
       const m = resolveMedia(a.mediaId);
       return m && fs.existsSync(m.filePath);
     });
+    const vfx = project.vfx || 'none';
 
-    if (pipItems.length === 0 && overlayItems.length === 0 && audioItems.length === 0) {
+    if (pipItems.length === 0 && overlayItems.length === 0 && audioItems.length === 0 && vfx === 'none') {
       fs.copyFileSync(basePath, outPath);
       onProgress(100, 'Export complete!');
       return { outputPath: outPath, duration: totalDur, ...dims };
@@ -579,6 +580,22 @@ async function renderProjectToMp4(project, resolveMedia, outPath, onProgress = (
       );
       curV = nextV;
       idx++;
+    }
+
+    // Global Visual VFX
+    if (vfx === 'letterbox') {
+      const barH = Math.round(dims.height * 0.11);
+      compFilters.push(`[${curV}]drawbox=x=0:y=0:w=iw:h=${barH}:color=black:t=fill,drawbox=x=0:y=ih-${barH}:w=iw:h=${barH}:color=black:t=fill[vvfx]`);
+      curV = 'vvfx';
+    } else if (vfx === 'vhs') {
+      compFilters.push(`[${curV}]rgbashift=rh=4:bh=-4,vignette=PI/4[vvfx]`);
+      curV = 'vvfx';
+    } else if (vfx === 'glitch') {
+      compFilters.push(`[${curV}]rgbashift=rh=8:bh=-8:enable='lt(mod(t,2.0),0.25)'[vvfx]`);
+      curV = 'vvfx';
+    } else if (vfx === 'pulse') {
+      compFilters.push(`[${curV}]vignette=PI/5[vvfx]`);
+      curV = 'vvfx';
     }
 
     // Mix Audio Tracks

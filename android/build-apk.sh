@@ -77,7 +77,7 @@ import zlib
 from pathlib import Path
 
 base_apk, dex_path, assets_dir, out_apk = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4]
-STORE_EXTS = (".png", ".wav", ".mp3", ".m4a", ".ogg", ".webp", ".ttf")
+STORE_EXTS = (".png", ".wav", ".mp3", ".m4a", ".mp4", ".ogg", ".webp", ".ttf")
 
 def write_entry(fout, central_records, arcname: str, data: bytes, store_raw: bool):
     fn_bytes = arcname.encode("utf-8")

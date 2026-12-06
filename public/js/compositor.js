@@ -66,18 +66,61 @@ function drawFitted(ctx, src, sw, sh, cw, ch, mode = 'fit') {
   ctx.drawImage(src, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
 }
 
-function renderClipVisual(ctx, clip, media, cw, ch, bgMode, localTimeSec, playing) {
+function computeMotionTransform(clip, localT, clipDur) {
+  let scale = 1;
+  let dx = 0;
+  let dy = 0;
+  const p = clipDur > 0 ? Math.max(0, Math.min(1, localT / clipDur)) : 0;
+  const anim = clip.animation || 'none';
+  if (anim === 'zoom_in') scale = 1 + p * 0.22;
+  else if (anim === 'zoom_out') scale = 1.24 - p * 0.22;
+  else if (anim === 'ken_burns') { scale = 1.12; dx = (p - 0.5) * 28; dy = (0.5 - p) * 14; }
+  else if (anim === 'shake') { dx = Math.sin(localT * 34) * 6; dy = Math.cos(localT * 28) * 4; }
+  else if (anim === 'pop_in') { scale = localT < 0.35 ? 0.72 + (localT / 0.35) * 0.32 : 1; }
+  else if (anim === 'pulse') { scale = 1 + Math.abs(Math.sin(localT * 6)) * 0.08; }
+
+  const kfs = Array.isArray(clip.keyframes) ? clip.keyframes : [];
+  if (kfs.length === 1) {
+    scale *= Number(kfs[0].scale || 1);
+    dx += Number(kfs[0].x || 0);
+    dy += Number(kfs[0].y || 0);
+  } else if (kfs.length > 1) {
+    let prev = kfs[0];
+    let next = kfs[kfs.length - 1];
+    for (let i = 0; i < kfs.length - 1; i++) {
+      if (localT >= kfs[i].t && localT <= kfs[i + 1].t) {
+        prev = kfs[i];
+        next = kfs[i + 1];
+        break;
+      }
+    }
+    if (localT <= prev.t) {
+      scale *= Number(prev.scale || 1); dx += Number(prev.x || 0); dy += Number(prev.y || 0);
+    } else if (localT >= next.t || next.t === prev.t) {
+      scale *= Number(next.scale || 1); dx += Number(next.x || 0); dy += Number(next.y || 0);
+    } else {
+      const f = (localT - prev.t) / (next.t - prev.t);
+      scale *= Number(prev.scale || 1) + (Number(next.scale || 1) - Number(prev.scale || 1)) * f;
+      dx += Number(prev.x || 0) + (Number(next.x || 0) - Number(prev.x || 0)) * f;
+      dy += Number(prev.y || 0) + (Number(next.y || 0) - Number(prev.y || 0)) * f;
+    }
+  }
+  return { scale, dx, dy };
+}
+
+function renderClipVisual(ctx, clip, media, cw, ch, bgMode, localTimeSec, clipDur, playing) {
   if (!media) return;
   const presetFilter = FILTER_CSS[clip.filter || 'none'] || '';
   const br = 1 + Number(clip.brightness || 0);
   const ct = Number(clip.contrast || 1);
   const sat = Number(clip.saturation || 1);
   const adj = `brightness(${br.toFixed(2)}) contrast(${ct.toFixed(2)}) saturate(${sat.toFixed(2)})`;
+  const motion = computeMotionTransform(clip, localTimeSec, clipDur);
 
   ctx.save();
   ctx.filter = [presetFilter, adj].filter(Boolean).join(' ') || 'none';
-  ctx.translate(cw / 2, ch / 2);
-  if (clip.flipH) ctx.scale(-1, 1);
+  ctx.translate(cw / 2 + motion.dx, ch / 2 + motion.dy);
+  ctx.scale(motion.scale * (clip.flipH ? -1 : 1), motion.scale);
   if (clip.rotate) ctx.rotate((Number(clip.rotate) * Math.PI) / 180);
   ctx.translate(-cw / 2, -ch / 2);
 
@@ -222,9 +265,9 @@ export class Compositor {
       const media = store.mediaMap.get(activeRange.clip.mediaId);
       if (media) activeMediaIds.add(media.id);
       const localT = Math.max(0, t - activeRange.start);
-      renderClipVisual(ctx, activeRange.clip, media, cw, ch, store.project.bgMode, localT, store.isPlaying);
+      renderClipVisual(ctx, activeRange.clip, media, cw, ch, store.project.bgMode, localT, activeRange.dur, store.isPlaying);
 
-      // Subtle transition indicator fade near clip entry
+      // Smooth crossfade / wipe transition preview
       if (activeRange.index > 0 && activeRange.clip.transition && activeRange.clip.transition !== 'cut') {
         const td = Math.min(0.45, activeRange.dur * 0.4);
         if (localT < td) {
@@ -281,7 +324,11 @@ export class Compositor {
       if (src) {
         const h = (w * sh) / sw;
         ctx.save();
-        ctx.drawImage(src, cx - w / 2, cy - h / 2, w, h);
+        if (pip.chromaGreen) {
+          drawChromaKeyed(ctx, src, cx - w / 2, cy - h / 2, w, h);
+        } else {
+          ctx.drawImage(src, cx - w / 2, cy - h / 2, w, h);
+        }
         if (store.selected?.type === 'pip' && store.selected.id === pip.id) {
           ctx.strokeStyle = '#00e5ff';
           ctx.lineWidth = 2;
@@ -356,7 +403,17 @@ export class Compositor {
     for (const tl of store.project.textLayers) drawOverlayText(tl, false);
     for (const sk of store.project.stickers) drawOverlayText(sk, true);
 
+    drawVfxOverlay(ctx, store.project.vfx || 'none', cw, ch, t);
     this.syncAudio();
+  }
+
+  captureFrameFile() {
+    this.renderFrame();
+    return new Promise((resolve) => {
+      this.canvas.toBlob((blob) => {
+        resolve(new File([blob], `Freeze_${Date.now().toString(36)}.png`, { type: 'image/png' }));
+      }, 'image/png');
+    });
   }
 
   async exportOfflineWebm(onProgress) {
@@ -395,4 +452,72 @@ export class Compositor {
       requestAnimationFrame(tick);
     });
   }
+}
+
+let chromaCanvas = null;
+function drawChromaKeyed(ctx, src, dx, dy, dw, dh) {
+  const w = Math.max(32, Math.min(240, Math.round(dw)));
+  const h = Math.max(32, Math.min(240, Math.round(dh)));
+  if (!chromaCanvas) chromaCanvas = document.createElement('canvas');
+  chromaCanvas.width = w;
+  chromaCanvas.height = h;
+  const cctx = chromaCanvas.getContext('2d', { willReadFrequently: true });
+  cctx.drawImage(src, 0, 0, w, h);
+  const frame = cctx.getImageData(0, 0, w, h);
+  const d = frame.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    if (g > 85 && g > r * 1.25 && g > b * 1.25) {
+      d[i + 3] = 0;
+    }
+  }
+  cctx.putImageData(frame, 0, 0);
+  ctx.drawImage(chromaCanvas, dx, dy, dw, dh);
+}
+
+function drawVfxOverlay(ctx, vfx, cw, ch, t) {
+  if (!vfx || vfx === 'none') return;
+  ctx.save();
+  if (vfx === 'letterbox') {
+    const bh = Math.round(ch * 0.11);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, cw, bh);
+    ctx.fillRect(0, ch - bh, cw, bh);
+  } else if (vfx === 'vhs') {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let y = 0; y < ch; y += 6) ctx.fillRect(0, y, cw, 2);
+    ctx.fillStyle = '#fe2c55';
+    ctx.beginPath();
+    ctx.arc(18, 20, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`REC ${t.toFixed(1)}s`, 30, 24);
+  } else if (vfx === 'sparks') {
+    for (let i = 0; i < 16; i++) {
+      const px = ((Math.sin(t * 1.2 + i * 2.1) * 0.4 + 0.5) * cw) % cw;
+      const py = (((i * 67 - t * 90) % ch) + ch) % ch;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,204,70,0.65)' : 'rgba(0,229,255,0.55)';
+      ctx.beginPath();
+      ctx.arc(px, py, 2 + (i % 4), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (vfx === 'glitch') {
+    if ((t % 1.4) < 0.2) {
+      ctx.fillStyle = 'rgba(0,229,255,0.22)';
+      ctx.fillRect(0, ((t * 420) % ch), cw, 16);
+      ctx.fillStyle = 'rgba(254,44,85,0.22)';
+      ctx.fillRect(0, ((t * 680 + 40) % ch), cw, 12);
+    }
+  } else if (vfx === 'pulse') {
+    const a = Math.abs(Math.sin(t * 5.2)) * 0.26;
+    const grad = ctx.createRadialGradient(cw / 2, ch / 2, cw * 0.2, cw / 2, ch / 2, cw * 0.78);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, `rgba(0,229,255,${a.toFixed(2)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, cw, ch);
+  }
+  ctx.restore();
 }

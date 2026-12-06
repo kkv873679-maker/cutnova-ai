@@ -25,6 +25,7 @@ export function makeEmptyProject(title = 'My AI Reel') {
     aspectRatio: '9:16',
     resolution: '720p',
     bgMode: 'fit',
+    vfx: 'none',
     clips: [],
     pips: [],
     textLayers: [],
@@ -252,5 +253,57 @@ export function splitSelectedOrActiveClip() {
   };
   store.project.clips.splice(hit.index + 1, 0, rightClip);
   store.selected = { type: 'clip', id: rightClip.id };
+  return true;
+}
+
+export function moveClipOrder(clipId, delta) {
+  const clips = store.project.clips;
+  const idx = clips.findIndex((c) => c.id === clipId);
+  const next = idx + delta;
+  if (idx < 0 || next < 0 || next >= clips.length) return false;
+  snapshotUndo();
+  const [item] = clips.splice(idx, 1);
+  clips.splice(next, 0, item);
+  return true;
+}
+
+export function toggleKeyframeAtPlayhead(clip, values = { scale: 1.18, x: 0, y: 0 }) {
+  const ranges = getV1Ranges();
+  const hit = ranges.find((r) => r.clip.id === clip.id);
+  if (!hit) return false;
+  snapshotUndo();
+  const localT = Math.max(0, Math.min(hit.dur, store.playhead - hit.start));
+  clip.keyframes = Array.isArray(clip.keyframes) ? clip.keyframes : [];
+  const existingIdx = clip.keyframes.findIndex((k) => Math.abs(k.t - localT) < 0.2);
+  if (existingIdx >= 0) {
+    clip.keyframes.splice(existingIdx, 1);
+    return 'removed';
+  }
+  clip.keyframes.push({ t: Number(localT.toFixed(2)), ...values });
+  clip.keyframes.sort((a, b) => a.t - b.t);
+  return 'added';
+}
+
+export function generateBeatMarkersForAudio(track, media) {
+  snapshotUndo();
+  const bpm = Number(media?.bpm || 120);
+  const step = 60 / Math.max(60, Math.min(180, bpm));
+  const dur = Number(track.duration || media?.duration || 8);
+  const beats = [];
+  for (let b = step; b < dur - 0.1; b += step) {
+    beats.push(Number(b.toFixed(2)));
+  }
+  track.beats = beats;
+  return beats;
+}
+
+export function syncClipsToAudioBeats(track) {
+  const beats = Array.isArray(track?.beats) ? track.beats : [];
+  if (!beats.length || !store.project.clips.length) return false;
+  snapshotUndo();
+  const step = beats.length > 1 ? Math.max(0.5, beats[1] - beats[0]) : 1.0;
+  store.project.clips.forEach((c) => {
+    c.duration = Number(Math.min(Math.max(0.5, c.duration), step * 2).toFixed(2));
+  });
   return true;
 }

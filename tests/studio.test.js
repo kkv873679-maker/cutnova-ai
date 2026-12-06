@@ -38,6 +38,8 @@ test('health, settings, and built-in samples work cleanly', async () => {
   const m = await api('/api/media');
   assert.equal(m.status, 200);
   assert.ok(m.data.items.some((x) => x.id === 'sample_lofi'));
+  assert.ok(m.data.items.some((x) => x.id === 'pack_phonk'));
+  assert.ok(m.data.items.some((x) => x.id === 'stock_neon'));
 
   const d = await api('/api/ai/director', {
     method: 'POST',
@@ -83,6 +85,7 @@ test('Local Motion AI generates real MP4 and full FFmpeg pipeline exports edited
     aspectRatio: '9:16',
     resolution: '720p',
     bgMode: 'fit',
+    vfx: 'letterbox',
     clips: [
       {
         id: 'c1',
