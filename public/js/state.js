@@ -38,7 +38,9 @@ export const store = {
   mediaLibrary: [],
   mediaMap: new Map(),
   selected: null, // { type: 'clip'|'pip'|'text'|'sticker'|'audio', id }
-  activeTool: 'edit',
+  menuLevel: 'root', // 'root'|'edit'|'audio'|'text'|'ai'|'pip'
+  activeParam: '',
+  muteAll: false,
   playhead: 0,
   isPlaying: false,
   pxPerSec: 46,
