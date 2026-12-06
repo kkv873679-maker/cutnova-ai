@@ -1,0 +1,12 @@
+{
+  "name": "cutnova",
+  "version": "1.0.0",
+  "description": "CutNova AI — CapCut-style Mobile Video Editor with FFmpeg Renderer, Local Motion AI & Official Gemini Omni Video/TTS Studio",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/studio.test.js"
+  },
+  "license": "MIT"
+}

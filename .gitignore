@@ -1,0 +1,14 @@
+data/media/*
+!data/media/.gitkeep
+data/thumbs/*
+data/overlays/*
+data/exports/*
+data/projects/*
+data/samples/*
+data/tmp/*
+data/settings.json
+dist/*.apk
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc

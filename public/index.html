@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b0f" />
+  <title>CutNova AI — Video Editor &amp; AI Studio</title>
+  <link rel="stylesheet" href="css/studio.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btnProjects" class="icon-btn" title="Projects &amp; Home">☰</button>
+        <div class="brand-badge">CutNova<span>AI</span></div>
+        <input id="projectTitleInput" class="title-input" value="My AI Reel" maxlength="60" aria-label="Project title" />
+      </div>
+      <div class="topbar-right">
+        <span id="serverStatusPill" class="status-pill checking">Engine…</span>
+        <select id="resSelect" class="mini-select" aria-label="Resolution">
+          <option value="720p">720p</option>
+          <option value="1080p">1080p</option>
+        </select>
+        <button id="btnSettings" class="icon-btn" title="Gemini API Settings">⚙️</button>
+        <button id="btnExport" class="export-btn">Export MP4</button>
+      </div>
+    </header>
+
+    <!-- Preview Stage -->
+    <main class="stage-area">
+      <div id="stageWrap" class="stage-wrap">
+        <canvas id="previewCanvas" width="360" height="640"></canvas>
+        <div id="emptyStageHint" class="empty-stage-hint">
+          <div class="hint-icon">🎬</div>
+          <h3>CutNova AI Studio</h3>
+          <p>Tap <b>+ Media</b> to import clips/photos, or <b>AI Reel ✨</b> to generate videos automatically</p>
+          <div class="hint-actions">
+            <button id="btnQuickUpload" class="pill-btn cyan">+ Add Media</button>
+            <button id="btnQuickAiReel" class="pill-btn pink">✨ AI Director Reel</button>
+          </div>
+        </div>
+        <div id="liveBadge" class="live-drag-hint hidden">Drag on screen to move overlay</div>
+      </div>
+    </main>
+
+    <!-- Transport & Quick Edit Bar -->
+    <section class="transport-bar">
+      <div class="transport-left">
+        <button id="btnUndo" class="t-btn" title="Undo">↩</button>
+        <button id="btnRedo" class="t-btn" title="Redo">↪</button>
+      </div>
+      <div class="transport-center">
+        <button id="btnPlayPause" class="play-btn" title="Play / Pause">▶</button>
+        <div class="timecode"><span id="curTimeLbl">00:00.0</span> / <span id="totTimeLbl">00:00.0</span></div>
+      </div>
+      <div class="transport-right">
+        <button id="btnSplit" class="t-btn" title="Split clip at playhead">✂️ Split</button>
+        <button id="btnZoomOut" class="t-btn" title="Zoom out">−</button>
+        <button id="btnZoomIn" class="t-btn" title="Zoom in">+</button>
+      </div>
+    </section>
+
+    <!-- Multi-Track CapCut Timeline -->
+    <section class="timeline-shell">
+      <div class="track-labels">
+        <div class="lbl-ruler">TIME</div>
+        <div class="lbl-row" data-track="v1">V1</div>
+        <div class="lbl-row" data-track="pip">PIP</div>
+        <div class="lbl-row" data-track="text">Text</div>
+        <div class="lbl-row" data-track="sticker">Stick</div>
+        <div class="lbl-row" data-track="audio">Audio</div>
+      </div>
+      <div id="timelineScroll" class="timeline-scroll">
+        <div id="timelineCanvas" class="timeline-inner">
+          <div id="rulerTrack" class="ruler-track"></div>
+          <div id="trackV1" class="track-lane lane-v1"></div>
+          <div id="trackPip" class="track-lane lane-pip"></div>
+          <div id="trackText" class="track-lane lane-text"></div>
+          <div id="trackSticker" class="track-lane lane-sticker"></div>
+          <div id="trackAudio" class="track-lane lane-audio"></div>
+          <div id="playheadLine" class="playhead-line"><div class="playhead-knob"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contextual Sub-Panel (shown when an item or tool tab is opened) -->
+    <section id="inspectorDrawer" class="inspector-drawer hidden">
+      <div class="inspector-head">
+        <span id="inspectorTitle">Edit</span>
+        <button id="btnCloseInspector" class="mini-close">✕</button>
+      </div>
+      <div id="inspectorBody" class="inspector-body"></div>
+    </section>
+
+    <!-- Bottom CapCut Root Toolbar -->
+    <nav class="bottom-toolbar" id="bottomToolbar">
+      <button class="tool-tab" data-tool="media"><span class="ico">➕</span><span>Media</span></button>
+      <button class="tool-tab accent-ai" data-tool="ai_video"><span class="ico">✨</span><span>AI Video</span></button>
+      <button class="tool-tab accent-pink" data-tool="ai_director"><span class="ico">🎬</span><span>AI Reel</span></button>
+      <button class="tool-tab" data-tool="edit"><span class="ico">✂️</span><span>Edit</span></button>
+      <button class="tool-tab" data-tool="audio"><span class="ico">🎵</span><span>Audio</span></button>
+      <button class="tool-tab" data-tool="text"><span class="ico">T</span><span>Text</span></button>
+      <button class="tool-tab" data-tool="stickers"><span class="ico">😎</span><span>Stickers</span></button>
+      <button class="tool-tab" data-tool="filters"><span class="ico">🎨</span><span>Filters</span></button>
+      <button class="tool-tab" data-tool="pip"><span class="ico">🖼️</span><span>Overlay</span></button>
+      <button class="tool-tab" data-tool="ratio"><span class="ico">📐</span><span>Ratio</span></button>
+    </nav>
+  </div>
+
+  <!-- Hidden file input -->
+  <input id="filePicker" type="file" accept="video/*,image/*,audio/*" multiple hidden />
+
+  <!-- Modal Backdrop -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div id="modalCard" class="modal-card">
+      <div class="modal-header">
+        <h2 id="modalTitle">Studio</h2>
+        <button id="btnCloseModal" class="mini-close">✕</button>
+      </div>
+      <div id="modalContent" class="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
