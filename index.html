@@ -3,115 +3,160 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#090b0f" />
-  <title>CutNova AI — Video Editor &amp; AI Studio</title>
+  <meta name="theme-color" content="#000000" />
+  <title>CutNova — CapCut-Style Video Editor &amp; AI</title>
   <link rel="stylesheet" href="css/studio.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Bar -->
-    <header class="topbar">
-      <div class="topbar-left">
-        <button id="btnProjects" class="icon-btn" title="Projects &amp; Home">☰</button>
-        <div class="brand-badge">CutNova<span>AI</span></div>
-        <input id="projectTitleInput" class="title-input" value="My AI Reel" maxlength="60" aria-label="Project title" />
-      </div>
-      <div class="topbar-right">
-        <span id="serverStatusPill" class="status-pill checking">Engine…</span>
-        <select id="resSelect" class="mini-select" aria-label="Resolution">
-          <option value="720p">720p</option>
-          <option value="1080p">1080p</option>
-        </select>
-        <button id="btnSettings" class="icon-btn" title="Gemini API Settings">⚙️</button>
-        <button id="btnExport" class="export-btn">Export MP4</button>
-      </div>
-    </header>
+    <!-- ==================== VIEW 1: CAPCUT HOME ==================== -->
+    <section id="homeView" class="home-view">
+      <header class="home-topbar">
+        <div class="brand-lockup">
+          <div class="cc-logo">✂️</div>
+          <span class="brand-name">CutNova</span>
+          <span class="pro-tag">AI</span>
+        </div>
+        <div class="home-top-actions">
+          <span id="serverStatusPill" class="status-pill online">Ready</span>
+          <button id="btnHomeSettings" class="circle-btn" title="AI Settings &amp; Key">⚙️</button>
+        </div>
+      </header>
 
-    <!-- Preview Stage -->
-    <main class="stage-area">
-      <div id="stageWrap" class="stage-wrap">
-        <canvas id="previewCanvas" width="360" height="640"></canvas>
-        <div id="emptyStageHint" class="empty-stage-hint">
-          <div class="hint-icon">🎬</div>
-          <h3>CutNova AI Studio</h3>
-          <p>Tap <b>+ Media</b> to import clips/photos, or <b>AI Reel ✨</b> to generate videos automatically</p>
-          <div class="hint-actions">
-            <button id="btnQuickUpload" class="pill-btn cyan">+ Add Media</button>
-            <button id="btnQuickAiReel" class="pill-btn pink">✨ AI Director Reel</button>
+      <div class="home-scroll">
+        <!-- Big CapCut-style "+ New project" Cyan Hero Button -->
+        <button id="btnHeroNewProject" class="hero-new-btn">
+          <div class="hero-plus">+</div>
+          <div class="hero-text">
+            <strong>New project</strong>
+            <span>Import videos, photos or start with AI</span>
+          </div>
+        </button>
+
+        <!-- Clean CapCut AI Tools Strip (3-4 Signature AI Tools) -->
+        <div class="home-sec-head">
+          <span>AI Studio Tools</span>
+          <small>Auto Create</small>
+        </div>
+        <div class="ai-shortcuts-grid">
+          <button class="ai-tile" id="btnHomeScriptVideo">
+            <div class="ai-tile-ico t-pink">🎬</div>
+            <span>Script to Video</span>
+          </button>
+          <button class="ai-tile" id="btnHomeTextVideo">
+            <div class="ai-tile-ico t-cyan">✨</div>
+            <span>AI Video</span>
+          </button>
+          <button class="ai-tile" id="btnHomeCaptions">
+            <div class="ai-tile-ico t-purple">💬</div>
+            <span>Auto Captions</span>
+          </button>
+          <button class="ai-tile" id="btnHomeVoice">
+            <div class="ai-tile-ico t-amber">🗣️</div>
+            <span>AI Voiceover</span>
+          </button>
+        </div>
+
+        <!-- Drafts & Recent Exports -->
+        <div class="home-sec-head">
+          <span>Projects (<span id="draftCountLbl">0</span>)</span>
+          <button id="btnHomeBlank" class="text-link-btn">+ Blank Canvas</button>
+        </div>
+        <div id="homeDraftsList" class="drafts-grid"></div>
+
+        <div id="homeExportsSection" class="hidden">
+          <div class="home-sec-head" style="margin-top:14px;">
+            <span>Rendered Videos</span>
+          </div>
+          <div id="homeExportsList" class="drafts-grid"></div>
+        </div>
+      </div>
+
+      <footer class="home-bottom-nav">
+        <button class="hnav-btn active" id="navEditTab"><span>✂️</span><b>Edit</b></button>
+        <button class="hnav-btn" id="navAiTab"><span>✨</span><b>AI Studio</b></button>
+        <button class="hnav-btn" id="navSettingsTab"><span>⚙️</span><b>API Key</b></button>
+      </footer>
+    </section>
+
+    <!-- ==================== VIEW 2: CAPCUT EDITOR ==================== -->
+    <section id="editorView" class="editor-view hidden">
+      <!-- Top Bar (Exact CapCut style: Close left, Resolution center, Export cyan right) -->
+      <header class="ed-topbar">
+        <button id="btnBackHome" class="ed-back-btn" title="Back to Home">✕</button>
+        <input id="projectTitleInput" class="ed-title-input" value="New Project" maxlength="50" aria-label="Project title" />
+        <div class="ed-top-right">
+          <select id="resSelect" class="res-pill" aria-label="Resolution">
+            <option value="720p">720P ▾</option>
+            <option value="1080p">1080P ▾</option>
+          </select>
+          <button id="btnEditorSettings" class="ed-icon-sm" title="AI Settings">⚙️</button>
+          <button id="btnExport" class="cc-export-btn">Export ↑</button>
+        </div>
+      </header>
+
+      <!-- Clean Video Stage Preview -->
+      <main class="stage-area">
+        <div id="stageWrap" class="stage-wrap">
+          <canvas id="previewCanvas" width="360" height="640"></canvas>
+          <div id="emptyStageHint" class="empty-stage-hint">
+            <button id="btnQuickUpload" class="cc-circle-add">+</button>
+            <p>Add clip or tap <b>✨ AI</b> below</p>
+          </div>
+          <div id="liveBadge" class="live-drag-hint hidden">Drag to move • Pinch slider to resize</div>
+        </div>
+      </main>
+
+      <!-- Thin CapCut Transport Bar -->
+      <div class="ed-transport">
+        <div class="ed-time"><b id="curTimeLbl">00:00</b><span> / </span><span id="totTimeLbl">00:00</span></div>
+        <button id="btnPlayPause" class="ed-play-btn" title="Play / Pause">▶</button>
+        <div class="ed-undo-group">
+          <button id="btnUndo" class="ed-t-ico" title="Undo">↩</button>
+          <button id="btnRedo" class="ed-t-ico" title="Redo">↪</button>
+          <button id="btnSplitQuick" class="ed-t-ico" title="Split clip">✂️</button>
+          <button id="btnZoomToggle" class="ed-t-ico" title="Timeline zoom">🔍</button>
+        </div>
+      </div>
+
+      <!-- CapCut Multi-Track Timeline -->
+      <section class="timeline-shell">
+        <div class="tl-left-col">
+          <div class="tl-left-ruler"></div>
+          <button id="btnMuteAll" class="tl-mute-btn" title="Mute / Unmute clip audio">🔊</button>
+          <div class="tl-left-tag">PIP</div>
+          <div class="tl-left-tag">Text</div>
+          <div class="tl-left-tag">Audio</div>
+        </div>
+
+        <div id="timelineScroll" class="timeline-scroll">
+          <div id="timelineCanvas" class="timeline-inner">
+            <div id="rulerTrack" class="ruler-track"></div>
+            <div id="trackV1" class="track-lane lane-v1"></div>
+            <div id="trackPip" class="track-lane lane-pip"></div>
+            <div id="trackOverlay" class="track-lane lane-overlay"></div>
+            <div id="trackAudio" class="track-lane lane-audio"></div>
+            <div id="playheadLine" class="playhead-line"><div class="playhead-head"></div></div>
           </div>
         </div>
-        <div id="liveBadge" class="live-drag-hint hidden">Drag on screen to move overlay</div>
-      </div>
-    </main>
+      </section>
 
-    <!-- Transport & Quick Edit Bar -->
-    <section class="transport-bar">
-      <div class="transport-left">
-        <button id="btnUndo" class="t-btn" title="Undo">↩</button>
-        <button id="btnRedo" class="t-btn" title="Redo">↪</button>
-      </div>
-      <div class="transport-center">
-        <button id="btnPlayPause" class="play-btn" title="Play / Pause">▶</button>
-        <div class="timecode"><span id="curTimeLbl">00:00.0</span> / <span id="totTimeLbl">00:00.0</span></div>
-      </div>
-      <div class="transport-right">
-        <button id="btnSplit" class="t-btn" title="Split clip at playhead">✂️ Split</button>
-        <button id="btnZoomOut" class="t-btn" title="Zoom out">−</button>
-        <button id="btnZoomIn" class="t-btn" title="Zoom in">+</button>
-      </div>
-    </section>
-
-    <!-- Multi-Track CapCut Timeline -->
-    <section class="timeline-shell">
-      <div class="track-labels">
-        <div class="lbl-ruler">TIME</div>
-        <div class="lbl-row" data-track="v1">V1</div>
-        <div class="lbl-row" data-track="pip">PIP</div>
-        <div class="lbl-row" data-track="text">Text</div>
-        <div class="lbl-row" data-track="sticker">Stick</div>
-        <div class="lbl-row" data-track="audio">Audio</div>
-      </div>
-      <div id="timelineScroll" class="timeline-scroll">
-        <div id="timelineCanvas" class="timeline-inner">
-          <div id="rulerTrack" class="ruler-track"></div>
-          <div id="trackV1" class="track-lane lane-v1"></div>
-          <div id="trackPip" class="track-lane lane-pip"></div>
-          <div id="trackText" class="track-lane lane-text"></div>
-          <div id="trackSticker" class="track-lane lane-sticker"></div>
-          <div id="trackAudio" class="track-lane lane-audio"></div>
-          <div id="playheadLine" class="playhead-line"><div class="playhead-knob"></div></div>
+      <!-- Parameter Sheet (Compact sliders/presets with checkmark close like CapCut) -->
+      <section id="paramSheet" class="param-sheet hidden">
+        <div class="param-head">
+          <span id="paramTitle">Adjust</span>
+          <button id="btnCloseParam" class="param-done-btn" title="Done">✓</button>
         </div>
-      </div>
-    </section>
+        <div id="paramBody" class="param-body"></div>
+      </section>
 
-    <!-- Contextual Sub-Panel (shown when an item or tool tab is opened) -->
-    <section id="inspectorDrawer" class="inspector-drawer hidden">
-      <div class="inspector-head">
-        <span id="inspectorTitle">Edit</span>
-        <button id="btnCloseInspector" class="mini-close">✕</button>
-      </div>
-      <div id="inspectorBody" class="inspector-body"></div>
+      <!-- Single Sleek Contextual CapCut Bottom Toolbar (Root or Submenu with Back Arrow) -->
+      <nav id="bottomToolbar" class="cc-toolbar"></nav>
     </section>
-
-    <!-- Bottom CapCut Root Toolbar -->
-    <nav class="bottom-toolbar" id="bottomToolbar">
-      <button class="tool-tab" data-tool="media"><span class="ico">➕</span><span>Media</span></button>
-      <button class="tool-tab accent-ai" data-tool="ai_video"><span class="ico">✨</span><span>AI Video</span></button>
-      <button class="tool-tab accent-pink" data-tool="ai_director"><span class="ico">🎬</span><span>AI Reel</span></button>
-      <button class="tool-tab" data-tool="edit"><span class="ico">✂️</span><span>Edit</span></button>
-      <button class="tool-tab" data-tool="audio"><span class="ico">🎵</span><span>Audio</span></button>
-      <button class="tool-tab" data-tool="text"><span class="ico">T</span><span>Text</span></button>
-      <button class="tool-tab" data-tool="stickers"><span class="ico">😎</span><span>Stickers</span></button>
-      <button class="tool-tab" data-tool="filters"><span class="ico">🎨</span><span>Filters</span></button>
-      <button class="tool-tab" data-tool="pip"><span class="ico">🖼️</span><span>Overlay</span></button>
-      <button class="tool-tab" data-tool="ratio"><span class="ico">📐</span><span>Ratio</span></button>
-    </nav>
   </div>
 
-  <!-- Hidden file input -->
   <input id="filePicker" type="file" accept="video/*,image/*,audio/*" multiple hidden />
 
-  <!-- Modal Backdrop -->
   <div id="modalBackdrop" class="modal-backdrop hidden">
     <div id="modalCard" class="modal-card">
       <div class="modal-header">
@@ -122,7 +167,6 @@
     </div>
   </div>
 
-  <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
   <script type="module" src="js/app.js"></script>
