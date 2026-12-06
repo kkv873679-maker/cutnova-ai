@@ -59,6 +59,14 @@ export function renderTimeline({
       });
     }
 
+    (Array.isArray(c.keyframes) ? c.keyframes : []).forEach((kf) => {
+      const d = document.createElement('div');
+      d.className = 'kf-diamond';
+      d.style.left = `${Math.max(8, kf.t * pxPerSec)}px`;
+      d.title = `Keyframe @ ${kf.t}s`;
+      el.appendChild(d);
+    });
+
     el.addEventListener('click', (e) => {
       if (e.target.classList.contains('trim-handle')) return;
       onSelect({ type: 'clip', id: c.id });
@@ -208,6 +216,12 @@ export function renderTimeline({
         });
         el.prepend(wf);
       }
+      (Array.isArray(a.beats) ? a.beats : []).forEach((bt) => {
+        const bd = document.createElement('div');
+        bd.className = 'beat-dot';
+        bd.style.left = `${bt * pxPerSec}px`;
+        el.appendChild(bd);
+      });
       els.trackAudio.appendChild(el);
     });
   }

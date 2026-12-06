@@ -17,6 +17,7 @@ import {
   syncMediaLibrary,
   undoProject,
 } from './state.js';
+import { TEMPLATES, applyTemplateToProject } from './templates.js';
 import { renderTimeline, updatePlayheadPosition } from './timeline.js';
 
 const els = {
@@ -255,6 +256,7 @@ function refreshAll(rebuildTimeline = true) {
       showToast,
       openAiModal: modals.openAiModal,
       openMediaModal: modals.openMediaModal,
+      compositor,
     });
   }
 
@@ -325,8 +327,57 @@ document.getElementById('btnHomeVoice').onclick = () => {
   modals.openAiModal('tts');
 };
 document.getElementById('btnHomeSettings').onclick = () => modals.openSettingsModal();
+document.getElementById('navEditTab').onclick = () => switchHomePane('edit');
+document.getElementById('navTemplatesTab').onclick = () => switchHomePane('templates');
 document.getElementById('navAiTab').onclick = () => modals.openAiModal('director');
 document.getElementById('navSettingsTab').onclick = () => modals.openSettingsModal();
+
+function switchHomePane(tab) {
+  const isTpl = tab === 'templates';
+  document.getElementById('homeEditPane').classList.toggle('hidden', isTpl);
+  document.getElementById('homeTemplatesPane').classList.toggle('hidden', !isTpl);
+  document.getElementById('navEditTab').classList.toggle('active', !isTpl);
+  document.getElementById('navTemplatesTab').classList.toggle('active', isTpl);
+}
+
+let pendingTemplate = null;
+function renderHomeTemplates() {
+  const grid = document.getElementById('homeTemplatesGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  TEMPLATES.forEach((tpl) => {
+    const card = document.createElement('div');
+    card.className = 'tpl-card';
+    card.style.background = tpl.gradient;
+    card.innerHTML = `<span class="tpl-badge">${tpl.tag}</span><div class="tpl-meta"><strong>${tpl.name}</strong><small>${tpl.duration} • ${tpl.clipsNeeded} clips</small></div>`;
+    const row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.gap = '6px';
+    const useOwn = document.createElement('button');
+    useOwn.className = 'tpl-use-btn';
+    useOwn.textContent = 'Pick Media';
+    useOwn.onclick = (e) => {
+      e.stopPropagation();
+      pendingTemplate = tpl;
+      els.filePicker.dataset.target = 'template';
+      els.filePicker.click();
+    };
+    const autoUse = document.createElement('button');
+    autoUse.className = 'tpl-use-btn';
+    autoUse.style.background = '#00e5ff';
+    autoUse.textContent = '1-Tap Demo';
+    autoUse.onclick = (e) => {
+      e.stopPropagation();
+      if (applyTemplateToProject(tpl, [])) {
+        openEditorView();
+        showToast(`Loaded template: ${tpl.name}`);
+      }
+    };
+    row.append(useOwn, autoUse);
+    card.appendChild(row);
+    grid.appendChild(card);
+  });
+}
 
 // Editor Events
 document.getElementById('btnBackHome').onclick = openHomeView;
@@ -386,16 +437,24 @@ els.filePicker.addEventListener('change', async (e) => {
   if (!files.length) return;
 
   showToast(`Importing ${files.length} file(s)...`);
+  const uploadedList = [];
   for (const f of files) {
     try {
       const media = await uploadMediaFile(f, 'upload');
       addMediaItem(media);
-      if (target === 'pip' && media.kind !== 'audio') addPipFromMedia(media);
-      else if (target === 'audio' || media.kind === 'audio') addAudioFromMedia(media);
-      else addClipFromMedia(media);
+      uploadedList.push(media);
+      if (target !== 'template') {
+        if (target === 'pip' && media.kind !== 'audio') addPipFromMedia(media);
+        else if (target === 'audio' || media.kind === 'audio') addAudioFromMedia(media);
+        else addClipFromMedia(media);
+      }
     } catch (err) {
       showToast(`Import failed: ${err.message}`);
     }
+  }
+  if (target === 'template' && pendingTemplate) {
+    applyTemplateToProject(pendingTemplate, uploadedList.filter((m) => m.kind !== 'audio'));
+    pendingTemplate = null;
   }
   openEditorView();
   showToast('Media added!');
@@ -403,6 +462,16 @@ els.filePicker.addEventListener('change', async (e) => {
 
 // Bootstrap
 async function init() {
+  try {
+    const manifestRes = await fetch('packs/manifest.json');
+    if (manifestRes.ok) {
+      const pack = await manifestRes.json();
+      if (Array.isArray(pack.items)) syncMediaLibrary(pack.items);
+    }
+  } catch {
+    // offline fallback if manifest absent
+  }
+
   const health = await checkServerHealth();
   if (isServerOnline()) {
     els.statusPill.textContent = health.hasGeminiKey ? 'AI + FFmpeg Live' : 'FFmpeg Live';
@@ -413,6 +482,7 @@ async function init() {
     els.statusPill.textContent = 'Web AI Studio';
     els.statusPill.className = 'status-pill online';
   }
+  renderHomeTemplates();
   renderHomeDrafts();
 }
 

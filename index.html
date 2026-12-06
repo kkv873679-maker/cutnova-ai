@@ -24,56 +24,67 @@
       </header>
 
       <div class="home-scroll">
-        <!-- Big CapCut-style "+ New project" Cyan Hero Button -->
-        <button id="btnHeroNewProject" class="hero-new-btn">
-          <div class="hero-plus">+</div>
-          <div class="hero-text">
-            <strong>New project</strong>
-            <span>Import videos, photos or start with AI</span>
+        <div id="homeEditPane">
+          <!-- Big CapCut-style "+ New project" Cyan Hero Button -->
+          <button id="btnHeroNewProject" class="hero-new-btn">
+            <div class="hero-plus">+</div>
+            <div class="hero-text">
+              <strong>New project</strong>
+              <span>Import videos, photos or start with AI</span>
+            </div>
+          </button>
+
+          <!-- Clean CapCut AI Tools Strip -->
+          <div class="home-sec-head">
+            <span>AI Studio Tools</span>
+            <small>Auto Create</small>
           </div>
-        </button>
-
-        <!-- Clean CapCut AI Tools Strip (3-4 Signature AI Tools) -->
-        <div class="home-sec-head">
-          <span>AI Studio Tools</span>
-          <small>Auto Create</small>
-        </div>
-        <div class="ai-shortcuts-grid">
-          <button class="ai-tile" id="btnHomeScriptVideo">
-            <div class="ai-tile-ico t-pink">🎬</div>
-            <span>Script to Video</span>
-          </button>
-          <button class="ai-tile" id="btnHomeTextVideo">
-            <div class="ai-tile-ico t-cyan">✨</div>
-            <span>AI Video</span>
-          </button>
-          <button class="ai-tile" id="btnHomeCaptions">
-            <div class="ai-tile-ico t-purple">💬</div>
-            <span>Auto Captions</span>
-          </button>
-          <button class="ai-tile" id="btnHomeVoice">
-            <div class="ai-tile-ico t-amber">🗣️</div>
-            <span>AI Voiceover</span>
-          </button>
-        </div>
-
-        <!-- Drafts & Recent Exports -->
-        <div class="home-sec-head">
-          <span>Projects (<span id="draftCountLbl">0</span>)</span>
-          <button id="btnHomeBlank" class="text-link-btn">+ Blank Canvas</button>
-        </div>
-        <div id="homeDraftsList" class="drafts-grid"></div>
-
-        <div id="homeExportsSection" class="hidden">
-          <div class="home-sec-head" style="margin-top:14px;">
-            <span>Rendered Videos</span>
+          <div class="ai-shortcuts-grid">
+            <button class="ai-tile" id="btnHomeScriptVideo">
+              <div class="ai-tile-ico t-pink">🎬</div>
+              <span>Script to Video</span>
+            </button>
+            <button class="ai-tile" id="btnHomeTextVideo">
+              <div class="ai-tile-ico t-cyan">✨</div>
+              <span>AI Video</span>
+            </button>
+            <button class="ai-tile" id="btnHomeCaptions">
+              <div class="ai-tile-ico t-purple">💬</div>
+              <span>Auto Captions</span>
+            </button>
+            <button class="ai-tile" id="btnHomeVoice">
+              <div class="ai-tile-ico t-amber">🗣️</div>
+              <span>AI Voiceover</span>
+            </button>
           </div>
-          <div id="homeExportsList" class="drafts-grid"></div>
+
+          <!-- Drafts & Recent Exports -->
+          <div class="home-sec-head">
+            <span>Projects (<span id="draftCountLbl">0</span>)</span>
+            <button id="btnHomeBlank" class="text-link-btn">+ Blank Canvas</button>
+          </div>
+          <div id="homeDraftsList" class="drafts-grid"></div>
+
+          <div id="homeExportsSection" class="hidden">
+            <div class="home-sec-head" style="margin-top:14px;">
+              <span>Rendered Videos</span>
+            </div>
+            <div id="homeExportsList" class="drafts-grid"></div>
+          </div>
+        </div>
+
+        <div id="homeTemplatesPane" class="hidden">
+          <div class="home-sec-head">
+            <span>Reels Templates 🔥</span>
+            <small>1-Tap Auto Edit</small>
+          </div>
+          <div id="homeTemplatesGrid" class="tpl-grid"></div>
         </div>
       </div>
 
       <footer class="home-bottom-nav">
         <button class="hnav-btn active" id="navEditTab"><span>✂️</span><b>Edit</b></button>
+        <button class="hnav-btn" id="navTemplatesTab"><span>🔥</span><b>Templates</b></button>
         <button class="hnav-btn" id="navAiTab"><span>✨</span><b>AI Studio</b></button>
         <button class="hnav-btn" id="navSettingsTab"><span>⚙️</span><b>API Key</b></button>
       </footer>

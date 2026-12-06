@@ -5,9 +5,13 @@ import {
   addStickerLayer,
   addTextLayer,
   findSelectedItem,
+  generateBeatMarkersForAudio,
+  moveClipOrder,
   snapshotUndo,
   splitSelectedOrActiveClip,
   store,
+  syncClipsToAudioBeats,
+  toggleKeyframeAtPlayhead,
   uid,
 } from './state.js';
 
@@ -23,6 +27,23 @@ const FILTERS = [
   { id: 'neon', label: 'Neon' },
 ];
 const TRANSITIONS = ['cut', 'fade', 'wipeleft', 'wiperight', 'slideup', 'zoomin', 'dissolve'];
+const ANIMATIONS = [
+  { id: 'none', label: 'None' },
+  { id: 'zoom_in', label: 'Zoom In' },
+  { id: 'zoom_out', label: 'Zoom Out' },
+  { id: 'ken_burns', label: 'Ken Burns' },
+  { id: 'shake', label: 'Shake' },
+  { id: 'pop_in', label: 'Pop In' },
+  { id: 'pulse', label: 'Beat Pulse' },
+];
+const VFX_LIST = [
+  { id: 'none', label: 'None' },
+  { id: 'letterbox', label: 'Cinema Bars' },
+  { id: 'vhs', label: 'Retro VHS' },
+  { id: 'sparks', label: 'Sparks ✨' },
+  { id: 'glitch', label: 'RGB Glitch' },
+  { id: 'pulse', label: 'Neon Pulse' },
+];
 
 let micRecorder = null;
 let micChunks = [];
@@ -36,6 +57,7 @@ export function renderCapCutControls({
   showToast,
   openAiModal,
   openMediaModal,
+  compositor,
 }) {
   const menu = store.menuLevel || 'root';
   const param = store.activeParam || '';
@@ -92,6 +114,13 @@ export function renderCapCutControls({
         refresh();
       },
     });
+    addBtn('✨', 'Effects', {
+      cls: param === 'vfx' ? 'active' : '',
+      onClick: () => {
+        store.activeParam = store.activeParam === 'vfx' ? '' : 'vfx';
+        refresh();
+      },
+    });
     addBtn('💄', 'Filters', {
       onClick: () => {
         if (!store.selected && store.project.clips.length) {
@@ -132,10 +161,48 @@ export function renderCapCutControls({
       },
     });
     addBtn('⚡', 'Speed', { cls: param === 'speed' ? 'active' : '', onClick: () => { store.activeParam = param === 'speed' ? '' : 'speed'; refresh(); } });
+    addBtn('🪄', 'Animation', { cls: param === 'anim' ? 'active' : '', onClick: () => { store.activeParam = param === 'anim' ? '' : 'anim'; refresh(); } });
+    addBtn('◆', 'Keyframe', {
+      onClick: () => {
+        if (!clip) return;
+        const mode = toggleKeyframeAtPlayhead(clip, { scale: 1.2, x: 0, y: 0 });
+        showToast(mode === 'added' ? 'Keyframe ◆ added at playhead' : 'Keyframe removed');
+        refresh();
+      },
+    });
+    addBtn('❄️', 'Freeze', {
+      onClick: async () => {
+        if (!clip || !compositor) return;
+        const file = await compositor.captureFrameFile();
+        const media = await uploadMediaFile(file, 'freeze');
+        addMediaItem(media);
+        snapshotUndo();
+        const idx = store.project.clips.findIndex((c) => c.id === clip.id);
+        const fClip = {
+          id: uid('clip'),
+          mediaId: media.id,
+          name: 'Freeze Frame',
+          inSec: 0,
+          duration: 2.5,
+          speed: 1,
+          volume: 0,
+          muted: true,
+          filter: clip.filter || 'none',
+          animation: 'zoom_in',
+          transition: 'cut',
+        };
+        store.project.clips.splice(idx + 1, 0, fClip);
+        store.selected = { type: 'clip', id: fClip.id };
+        showToast('Freeze Frame inserted (2.5s)!');
+        refresh();
+      },
+    });
     addBtn('🔊', 'Volume', { cls: param === 'volume' ? 'active' : '', onClick: () => { store.activeParam = param === 'volume' ? '' : 'volume'; refresh(); } });
     addBtn('✨', 'AI Restyle', { cls: 'ai-glow', onClick: () => clip && openAiModal('video', { editMediaId: clip.mediaId }) });
     addBtn('💄', 'Filters', { cls: param === 'filters' ? 'active' : '', onClick: () => { store.activeParam = param === 'filters' ? '' : 'filters'; refresh(); } });
     addBtn('🎛️', 'Adjust', { cls: param === 'adjust' ? 'active' : '', onClick: () => { store.activeParam = param === 'adjust' ? '' : 'adjust'; refresh(); } });
+    addBtn('◀', 'Move L', { onClick: () => { if (clip && moveClipOrder(clip.id, -1)) refresh(); } });
+    addBtn('▶', 'Move R', { onClick: () => { if (clip && moveClipOrder(clip.id, 1)) refresh(); } });
     addBtn('⇄', 'Flip', { onClick: () => { if (clip) { snapshotUndo(); clip.flipH = !clip.flipH; refresh(); } } });
     addBtn('↻', 'Rotate', { onClick: () => { if (clip) { snapshotUndo(); clip.rotate = ((clip.rotate || 0) + 90) % 360; refresh(); } } });
     addBtn('⏪', 'Reverse', { cls: clip?.reverse ? 'active' : '', onClick: () => { if (clip) { snapshotUndo(); clip.reverse = !clip.reverse; refresh(); } } });
@@ -169,6 +236,22 @@ export function renderCapCutControls({
     addBtn('🗣️', 'AI Voice', { cls: 'ai-glow', onClick: () => openAiModal('tts') });
     addBtn(isRec ? '⏹' : '🎙️', isRec ? 'Stop' : 'Record', { cls: isRec ? 'danger' : '', onClick: () => toggleMicRecord(refresh, showToast) });
     if (selType === 'audio' && sel) {
+      addBtn('🥁', 'Beats', {
+        cls: 'ai-glow',
+        onClick: () => {
+          const media = store.mediaMap.get(sel.mediaId);
+          const beats = generateBeatMarkersForAudio(sel, media);
+          showToast(`Detected ${beats.length} beat markers!`);
+          refresh();
+        },
+      });
+      addBtn('✂️', 'Cut to Beat', {
+        onClick: () => {
+          if (!sel.beats?.length) generateBeatMarkersForAudio(sel, store.mediaMap.get(sel.mediaId));
+          if (syncClipsToAudioBeats(sel)) showToast('Clips synced to audio beats!');
+          refresh();
+        },
+      });
       addBtn('🔊', 'Volume', { cls: param === 'aud_vol' ? 'active' : '', onClick: () => { store.activeParam = param === 'aud_vol' ? '' : 'aud_vol'; refresh(); } });
       addBtn('〰️', 'Fade', { cls: param === 'aud_fade' ? 'active' : '', onClick: () => { store.activeParam = param === 'aud_fade' ? '' : 'aud_fade'; refresh(); } });
       addBtn('🗑', 'Delete', {
@@ -294,6 +377,38 @@ export function renderCapCutControls({
       });
       root.appendChild(row);
       root.appendChild(sliderRow('Custom', clip.speed ?? 1, 0.25, 3, 0.25, (v) => { clip.speed = v; refresh(true); }));
+    });
+  }
+
+  if (param === 'vfx') {
+    return showSheet('Video Effects (VFX)', (root) => {
+      const row = document.createElement('div');
+      row.className = 'chip-row';
+      VFX_LIST.forEach((v) => {
+        row.appendChild(chip(v.label, (store.project.vfx || 'none') === v.id, () => {
+          snapshotUndo();
+          store.project.vfx = v.id;
+          refresh();
+        }));
+      });
+      root.appendChild(row);
+    });
+  }
+
+  if (param === 'anim') {
+    const clip = selType === 'clip' ? sel : store.project.clips[0];
+    if (!clip) return paramSheet.classList.add('hidden');
+    return showSheet('Clip Animation', (root) => {
+      const row = document.createElement('div');
+      row.className = 'chip-row';
+      ANIMATIONS.forEach((a) => {
+        row.appendChild(chip(a.label, (clip.animation || 'none') === a.id, () => {
+          snapshotUndo();
+          clip.animation = a.id;
+          refresh();
+        }));
+      });
+      root.appendChild(row);
     });
   }
 
