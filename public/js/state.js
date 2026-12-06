@@ -38,6 +38,8 @@ export const store = {
   project: makeEmptyProject(),
   mediaLibrary: [],
   mediaMap: new Map(),
+  stickerLibrary: [],
+  fontLibrary: [],
   selected: null, // { type: 'clip'|'pip'|'text'|'sticker'|'audio', id }
   menuLevel: 'root', // 'root'|'edit'|'audio'|'text'|'ai'|'pip'
   activeParam: '',
@@ -201,9 +203,13 @@ export function addTextLayer(text = 'Tap to Edit', style = 'bold') {
     x: 0.5,
     y: 0.78,
     fontSize: 46,
+    fontFamily: 'modern',
     scale: 1,
-    color: style === 'neon' ? '#00f0ff' : '#ffffff',
+    opacity: 1,
+    animIn: 'pop',
+    color: style === 'neon' ? '#00f0ff' : style === 'gold' ? '#ffd60a' : '#ffffff',
     bgColor: style === 'box' ? '#000000' : '',
+    strokeColor: '#000000',
     style,
   };
   store.project.textLayers.push(item);
@@ -211,11 +217,12 @@ export function addTextLayer(text = 'Tap to Edit', style = 'bold') {
   return item;
 }
 
-export function addStickerLayer(emoji = '🔥') {
+export function addStickerLayer(emoji = '🔥', imageUrl = null, name = '') {
   snapshotUndo();
   const item = {
     id: uid('stk'),
-    text: emoji,
+    text: imageUrl ? (name || 'Sticker') : emoji,
+    imageUrl: imageUrl || null,
     start: Number(store.playhead.toFixed(2)),
     end: Number((store.playhead + 3.0).toFixed(2)),
     x: 0.5,

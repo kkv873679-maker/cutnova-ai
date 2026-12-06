@@ -7,7 +7,7 @@ data/projects/*
 data/samples/*
 data/tmp/*
 data/settings.json
-dist/*.apk
+dist/
 .DS_Store
 node_modules/
 __pycache__/

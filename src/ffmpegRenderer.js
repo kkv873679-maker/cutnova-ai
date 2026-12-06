@@ -8,6 +8,7 @@ const {
   ALLOWED_XFADES,
   FILTER_PRESETS,
   JOBS_TMP_DIR,
+  PUBLIC_DIR,
   getTargetDimensions,
 } = require('./config');
 
@@ -497,8 +498,16 @@ async function renderProjectToMp4(project, resolveMedia, outPath, onProgress = (
     });
     const overlayItems = [
       ...(Array.isArray(project.textLayers) ? project.textLayers : []).map((t) => ({ ...t, kind: 'text' })),
-      ...(Array.isArray(project.stickers) ? project.stickers : []).map((s) => ({ ...s, kind: 'sticker' })),
-    ].filter((x) => (x.text || '').trim().length > 0);
+      ...(Array.isArray(project.stickers) ? project.stickers : []).map((s) => {
+        let imagePath = null;
+        if (s.imageUrl && typeof s.imageUrl === 'string' && s.imageUrl.includes('packs/')) {
+          const rel = s.imageUrl.replace(/^\/+/, '');
+          const abs = path.resolve(PUBLIC_DIR, rel);
+          if (abs.startsWith(PUBLIC_DIR) && fs.existsSync(abs)) imagePath = abs;
+        }
+        return { ...s, kind: 'sticker', imagePath };
+      }),
+    ].filter((x) => (x.text || '').trim().length > 0 || x.imagePath);
 
     const audioItems = (Array.isArray(project.audioTracks) ? project.audioTracks : []).filter((a) => {
       const m = resolveMedia(a.mediaId);
@@ -553,6 +562,11 @@ async function renderProjectToMp4(project, resolveMedia, outPath, onProgress = (
       let pChain = `[${idx}:v]scale=${pipW}:-2,format=rgba`;
       if (pip.chromaGreen) {
         pChain += ',colorkey=0x18a832:0.26:0.12';
+      } else if (pip.blend === 'screen' || pip.chromaBlack) {
+        pChain += ',colorkey=0x000000:0.18:0.15';
+      }
+      if (pip.opacity !== undefined && Number(pip.opacity) < 0.99) {
+        pChain += `,colorchannelmixer=aa=${clamp(pip.opacity, 0.1, 1).toFixed(2)}`;
       }
       if (m.kind !== 'image' && start > 0.01) {
         pChain += `,setpts=PTS-STARTPTS+${start.toFixed(3)}/TB`;

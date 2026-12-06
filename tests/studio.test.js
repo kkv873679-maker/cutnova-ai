@@ -122,7 +122,20 @@ test('Local Motion AI generates real MP4 and full FFmpeg pipeline exports edited
         transDur: 0.35,
       },
     ],
-    pips: [],
+    pips: [
+      {
+        id: 'p1',
+        mediaId: 'ov_green_sub',
+        name: 'Subscribe Overlay',
+        start: 0.1,
+        duration: 2.0,
+        x: 0.5,
+        y: 0.72,
+        scale: 0.65,
+        chromaGreen: true,
+        opacity: 0.95,
+      },
+    ],
     textLayers: [
       {
         id: 't1',
@@ -132,6 +145,7 @@ test('Local Motion AI generates real MP4 and full FFmpeg pipeline exports edited
         x: 0.5,
         y: 0.16,
         fontSize: 44,
+        fontFamily: 'serif',
         scale: 1,
         color: '#ffffff',
         style: 'karaoke',
@@ -140,13 +154,13 @@ test('Local Motion AI generates real MP4 and full FFmpeg pipeline exports edited
     stickers: [
       {
         id: 's1',
-        text: '⚡',
-        start: 0.5,
-        end: 2.5,
-        x: 0.8,
-        y: 0.3,
-        fontSize: 70,
-        scale: 1,
+        text: '▶ SUBSCRIBE',
+        imageUrl: 'packs/stickers/stk_sub.png',
+        start: 0.4,
+        end: 2.6,
+        x: 0.5,
+        y: 0.42,
+        scale: 0.9,
       },
     ],
     audioTracks: [

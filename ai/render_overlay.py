@@ -1,28 +1,35 @@
 #!/usr/bin/env python3
-"""Render transparent RGBA PNG overlays (text, captions, badges, stickers) for FFmpeg compositing."""
+"""Render transparent RGBA PNG overlays (styled fonts, bubbles, text, graphic PNG stickers) for FFmpeg."""
 
 import json
 import os
 import sys
 from PIL import Image, ImageDraw, ImageFont
 
-LATIN_FONTS = [
-    "/system/fonts/Roboto-Regular.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-]
-DEVA_FONTS = [
-    "/system/fonts/NotoSansDevanagari-VF.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
-]
+PACKS_FONT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "packs", "fonts"
+)
+
+FONT_MAP = {
+    "modern": [os.path.join(PACKS_FONT_DIR, "Roboto-Regular.ttf"), "/system/fonts/Roboto-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+    "serif": [os.path.join(PACKS_FONT_DIR, "NotoSerif-Bold.ttf"), "/system/fonts/NotoSerif-Bold.ttf"],
+    "script": [os.path.join(PACKS_FONT_DIR, "DancingScript-Regular.ttf"), "/system/fonts/DancingScript-Regular.ttf"],
+    "mono": [os.path.join(PACKS_FONT_DIR, "DroidSansMono.ttf"), "/system/fonts/DroidSansMono.ttf"],
+    "comic": [os.path.join(PACKS_FONT_DIR, "ComingSoon.ttf"), "/system/fonts/ComingSoon.ttf"],
+    "hindi": [os.path.join(PACKS_FONT_DIR, "NotoSansDevanagari-VF.ttf"), "/system/fonts/NotoSansDevanagari-VF.ttf"],
+}
 
 
 def has_devanagari(text: str) -> bool:
     return any("\u0900" <= ch <= "\u097F" for ch in (text or ""))
 
 
-def pick_font(text: str, size: int):
-    candidates = (DEVA_FONTS + LATIN_FONTS) if has_devanagari(text) else (LATIN_FONTS + DEVA_FONTS)
+def pick_font(text: str, size: int, family: str = "modern"):
+    candidates = []
+    if has_devanagari(text):
+        candidates.extend(FONT_MAP["hindi"])
+    candidates.extend(FONT_MAP.get(family, FONT_MAP["modern"]))
+    candidates.extend(FONT_MAP["modern"])
     for path in candidates:
         if os.path.exists(path):
             try:
@@ -64,24 +71,35 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: int):
 
 
 def render_item_png(item: dict, width: int, height: int, out_path: str):
-    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
+    canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    nx = float(item.get("x", 0.5))
+    ny = float(item.get("y", 0.78 if item.get("kind") == "text" else 0.35))
+    cx = int(max(0.05, min(0.95, nx)) * width)
+    cy = int(max(0.05, min(0.95, ny)) * height)
+    scale = float(item.get("scale", 1.0))
 
+    # Graphical PNG sticker image support
+    img_path = item.get("imagePath")
+    if img_path and os.path.exists(img_path):
+        st = Image.open(img_path).convert("RGBA")
+        tw = max(48, int(width * 0.46 * scale))
+        th = max(24, int(st.height * (tw / float(st.width))))
+        st = st.resize((tw, th), Image.Resampling.LANCZOS)
+        canvas.alpha_composite(st, (max(0, cx - tw // 2), max(0, cy - th // 2)))
+        canvas.save(out_path, "PNG")
+        return
+
+    draw = ImageDraw.Draw(canvas)
     text = str(item.get("text") or "").strip()
     if not text:
-        img.save(out_path, "PNG")
+        canvas.save(out_path, "PNG")
         return
 
     kind = item.get("kind", "text")
     style_preset = item.get("style", "bold")
-    scale = float(item.get("scale", 1.0))
+    family = item.get("fontFamily", "modern")
     base_size = float(item.get("fontSize", 46 if kind == "text" else 74)) * (width / 720.0) * scale
-    font = pick_font(text, int(base_size))
-
-    nx = float(item.get("x", 0.5))
-    ny = float(item.get("y", 0.78 if kind == "text" else 0.35))
-    cx = int(max(0.05, min(0.95, nx)) * width)
-    cy = int(max(0.05, min(0.95, ny)) * height)
+    font = pick_font(text, int(base_size), family)
 
     lines = wrap_text(draw, text, font, int(width * 0.84))
     line_boxes = [draw.textbbox((0, 0), ln, font=font) for ln in lines]
@@ -100,25 +118,17 @@ def render_item_png(item: dict, width: int, height: int, out_path: str):
     bg_color = item.get("bgColor") or ""
     if kind == "text":
         if style_preset == "box" or bg_color:
-            fill_rgba = parse_color(bg_color or "#000000", 205)
+            fill_rgba = parse_color(bg_color or "#000000", 210)
             draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=int(base_size * 0.35), fill=fill_rgba)
         elif style_preset == "neon":
-            draw.rounded_rectangle(
-                [box_x0, box_y0, box_x1, box_y1],
-                radius=int(base_size * 0.4),
-                fill=(10, 14, 24, 175),
-                outline=(0, 229, 255, 245),
-                width=max(2, int(width / 240)),
-            )
+            draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=int(base_size * 0.4), fill=(10, 14, 24, 185), outline=(0, 229, 255, 245), width=max(2, int(width / 220)))
         elif style_preset == "karaoke":
-            draw.rounded_rectangle(
-                [box_x0, box_y0, box_x1, box_y1],
-                radius=int(base_size * 0.3),
-                fill=(254, 44, 85, 225),
-            )
+            draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=int(base_size * 0.3), fill=(254, 44, 85, 230))
+        elif style_preset == "gold":
+            draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=int(base_size * 0.3), fill=(28, 18, 6, 200), outline=(255, 204, 51, 255), width=max(2, int(width / 220)))
 
-    fg_rgba = parse_color(item.get("color") or ("#00f0ff" if style_preset == "neon" else "#ffffff"), 255)
-    stroke_rgba = (0, 0, 0, 240)
+    fg_rgba = parse_color(item.get("color") or ("#00f0ff" if style_preset == "neon" else "#ffd60a" if style_preset == "gold" else "#ffffff"), 255)
+    stroke_rgba = parse_color(item.get("strokeColor") or "#000000", 240)
     stroke_w = max(2, int(base_size * 0.08)) if kind == "text" else max(1, int(base_size * 0.04))
 
     y_cur = box_y0 + pad_y
@@ -130,29 +140,21 @@ def render_item_png(item: dict, width: int, height: int, out_path: str):
         if kind == "sticker":
             draw.text((tx, ty), ln, font=font, fill=fg_rgba)
         else:
-            draw.text(
-                (tx, ty),
-                ln,
-                font=font,
-                fill=fg_rgba,
-                stroke_width=stroke_w,
-                stroke_fill=stroke_rgba,
-            )
+            draw.text((tx, ty), ln, font=font, fill=fg_rgba, stroke_width=stroke_w, stroke_fill=stroke_rgba)
         y_cur += line_heights[idx] + gap
 
-    img.save(out_path, "PNG")
+    canvas.save(out_path, "PNG")
 
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: render_overlay.py <spec.json>", file=sys.stderr)
         sys.exit(2)
     with open(sys.argv[1], "r", encoding="utf-8") as f:
         spec = json.load(f)
-    width = int(spec["width"])
-    height = int(spec["height"])
+    w = int(spec["width"])
+    h = int(spec["height"])
     for item in spec.get("items", []):
-        render_item_png(item, width, height, item["outPath"])
+        render_item_png(item, w, h, item["outPath"])
     print(json.dumps({"ok": True, "count": len(spec.get("items", []))}))
 
 

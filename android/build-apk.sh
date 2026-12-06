@@ -7,7 +7,7 @@ APP_MAIN="$SCRIPT_DIR/app/src/main"
 ANDROID_JAR="${ANDROID_JAR:-$HOME/.android-sdk/android-35/android.jar}"
 KEYSTORE="${KEYSTORE:-$HOME/.android-sdk/cutnova-debug.jks}"
 OUT_DIR="$PROJECT_ROOT/dist"
-OUT_APK="$OUT_DIR/CutNovaAI-v1.0.0.apk"
+OUT_APK="$OUT_DIR/CutNovaAI-v2.0.0.apk"
 
 if [ ! -f "$ANDROID_JAR" ]; then
   echo "Error: android.jar not found at $ANDROID_JAR" >&2
@@ -55,8 +55,8 @@ aapt2 link \
   --java "$GEN_JAVA" \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 1 \
-  --version-name "1.0.0" \
+  --version-code 2 \
+  --version-name "2.0.0" \
   "$RES_ZIP"
 
 echo "[3/5] Compiling Java..."

@@ -38,8 +38,21 @@ export function createModalController({ modalBackdrop, modalTitle, modalContent,
     buildFn(modalContent, closeModal);
   };
 
-  function openMediaModal(target = 'v1') {
-    const title = target === 'pip' ? 'Add Overlay (PIP)' : target === 'audio' ? 'Audio & Music Library' : 'Import or Add Clip';
+  let previewAudio = null;
+  let previewAudioId = null;
+
+  const stopSoundPreview = () => {
+    if (previewAudio) {
+      previewAudio.pause();
+      previewAudio = null;
+      previewAudioId = null;
+    }
+  };
+
+  function openMediaModal(target = 'v1', catFilter = 'All') {
+    const isAud = target === 'audio' || target === 'sfx';
+    const isFx = target === 'overlay_fx';
+    const title = isAud ? 'Sounds & SFX Library' : isFx ? 'Pro Green Screen & VFX Overlays' : target === 'pip' ? 'Add Overlay (PIP)' : 'Stock & Phone Media';
     openBox(title, (root) => {
       const topRow = document.createElement('div');
       topRow.className = 'chip-row';
@@ -47,21 +60,85 @@ export function createModalController({ modalBackdrop, modalTitle, modalContent,
       upBtn.className = 'pill-btn cyan';
       upBtn.textContent = '+ Import From Device';
       upBtn.onclick = () => {
+        stopSoundPreview();
         const picker = document.getElementById('filePicker');
-        picker.dataset.target = target;
+        picker.dataset.target = target === 'sfx' ? 'audio' : target === 'overlay_fx' ? 'pip' : target;
         picker.click();
         closeModal();
       };
       const aiGenBtn = document.createElement('button');
       aiGenBtn.className = 'pill-btn pink';
-      aiGenBtn.textContent = '✨ Generate with AI';
-      aiGenBtn.onclick = () => openAiModal(target === 'audio' ? 'tts' : 'video');
+      aiGenBtn.textContent = isAud ? 'AI Voiceover' : 'AI Video';
+      aiGenBtn.onclick = () => { stopSoundPreview(); openAiModal(isAud ? 'tts' : 'video'); };
       topRow.append(upBtn, aiGenBtn);
       root.appendChild(topRow);
 
-      const items = store.mediaLibrary.filter((m) =>
-        target === 'audio' ? m.kind === 'audio' || m.hasAudio : m.kind !== 'audio'
-      );
+      if (isAud) {
+        const catRow = document.createElement('div');
+        catRow.className = 'chip-row';
+        const defCat = target === 'sfx' && catFilter === 'All' ? 'SFX' : catFilter;
+        ['All', 'Phonk', 'Vlog', 'Comedy', 'Cinema', 'Pop', 'Tech', 'SFX'].forEach((c) => {
+          const b = document.createElement('button');
+          b.className = `chip-btn${defCat === c ? ' active' : ''}`;
+          b.textContent = c;
+          b.onclick = () => { stopSoundPreview(); openMediaModal('audio', c); };
+          catRow.appendChild(b);
+        });
+        root.appendChild(catRow);
+
+        const items = store.mediaLibrary.filter((m) => {
+          if (m.kind !== 'audio' && !m.hasAudio) return false;
+          if (defCat === 'All') return true;
+          return (m.category || 'Uploads') === defCat;
+        });
+
+        items.forEach((m) => {
+          const row = document.createElement('div');
+          row.className = 'sound-row';
+          const playB = document.createElement('button');
+          playB.className = `sound-play${previewAudioId === m.id ? ' playing' : ''}`;
+          playB.textContent = previewAudioId === m.id ? '⏹' : '▶';
+          playB.onclick = (e) => {
+            e.stopPropagation();
+            if (previewAudioId === m.id) {
+              stopSoundPreview();
+              playB.className = 'sound-play';
+              playB.textContent = '▶';
+              return;
+            }
+            stopSoundPreview();
+            previewAudio = new Audio(resolveAssetUrl(m.url));
+            previewAudioId = m.id;
+            previewAudio.onended = () => { previewAudioId = null; playB.className = 'sound-play'; playB.textContent = '▶'; };
+            previewAudio.play().catch(() => {});
+            openMediaModal('audio', defCat);
+          };
+
+          const info = document.createElement('div');
+          info.className = 'sound-info';
+          info.innerHTML = `<strong>${m.name}</strong><small>${m.duration || 0}s${m.bpm ? ` • ${m.bpm} BPM` : ''} • ${m.category || 'Audio'}</small>`;
+
+          const useB = document.createElement('button');
+          useB.className = 'pill-btn cyan';
+          useB.textContent = '+ Use';
+          useB.onclick = () => {
+            stopSoundPreview();
+            addAudioFromMedia(m);
+            closeModal();
+            refresh();
+            showToast(`Added ${m.name}`);
+          };
+          row.append(playB, info, useB);
+          root.appendChild(row);
+        });
+        return;
+      }
+
+      const items = store.mediaLibrary.filter((m) => {
+        if (m.kind === 'audio') return false;
+        if (isFx) return Boolean(m.isOverlay);
+        return true;
+      });
       if (!items.length) {
         const empty = document.createElement('p');
         empty.style.color = '#8c96aa';
@@ -77,11 +154,8 @@ export function createModalController({ modalBackdrop, modalTitle, modalContent,
         card.className = 'media-card';
         const thumb = document.createElement('div');
         thumb.className = 'media-thumb';
-        if (m.thumbUrl) {
-          thumb.style.backgroundImage = `url("${resolveAssetUrl(m.thumbUrl)}")`;
-        } else {
-          thumb.textContent = m.kind === 'audio' ? '🎵' : m.kind === 'image' ? '🖼️' : '🎞️';
-        }
+        if (m.thumbUrl) thumb.style.backgroundImage = `url("${resolveAssetUrl(m.thumbUrl)}")`;
+        else thumb.textContent = m.kind === 'image' ? 'IMG' : 'VID';
         const dur = document.createElement('span');
         dur.className = 'media-dur';
         dur.textContent = `${Number(m.duration || 0).toFixed(1)}s`;
@@ -91,9 +165,16 @@ export function createModalController({ modalBackdrop, modalTitle, modalContent,
         meta.textContent = m.name;
         card.append(thumb, meta);
         card.onclick = () => {
-          if (target === 'pip') addPipFromMedia(m);
-          else if (target === 'audio') addAudioFromMedia(m);
-          else addClipFromMedia(m);
+          if (target === 'pip' || isFx) {
+            const p = addPipFromMedia(m);
+            if (m.chromaGreen) p.chromaGreen = true;
+            if (m.id === 'ov_snow_sparkle' || m.id === 'ov_vhs_noise') {
+              p.blend = 'screen';
+              p.x = 0.5; p.y = 0.5; p.scale = 1.0;
+            }
+          } else {
+            addClipFromMedia(m);
+          }
           closeModal();
           refresh();
           showToast(`Added ${m.name}`);
