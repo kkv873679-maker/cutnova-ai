@@ -1,5 +1,6 @@
 import { apiJson, checkServerHealth, isServerOnline, resolveAssetUrl, uploadMediaFile } from './api.js';
 import { Compositor, pauseAllMedia } from './compositor.js';
+import { svgIcon } from './icons.js';
 import { createModalController } from './aiModal.js';
 import { renderCapCutControls } from './inspector.js';
 import {
@@ -207,13 +208,13 @@ function refreshAll(rebuildTimeline = true) {
 
   els.titleInput.value = store.project.title || 'New Project';
   els.resSelect.value = store.project.resolution || '720p';
-  els.muteBtn.textContent = store.muteAll ? '🔇' : '🔊';
+  els.muteBtn.innerHTML = svgIcon(store.muteAll ? 'mute' : 'volume', 17);
 
   const tot = getTotalDuration();
   if (store.playhead > tot) store.playhead = tot;
   els.curTime.textContent = fmtTime(store.playhead).slice(0, 5);
   els.totTime.textContent = fmtTime(tot).slice(0, 5);
-  els.playBtn.textContent = store.isPlaying ? '⏸' : '▶';
+  els.playBtn.innerHTML = svgIcon(store.isPlaying ? 'pause' : 'play', 18);
 
   if (rebuildTimeline) {
     renderTimeline({
@@ -276,7 +277,7 @@ function loop(ts) {
         store.playhead = 0;
         store.isPlaying = false;
         pauseAllMedia();
-        els.playBtn.textContent = '▶';
+        els.playBtn.innerHTML = svgIcon('play', 18);
       }
       updatePlayheadPosition(els);
       els.curTime.textContent = fmtTime(store.playhead).slice(0, 5);
@@ -349,13 +350,26 @@ function renderHomeTemplates() {
     const card = document.createElement('div');
     card.className = 'tpl-card';
     card.style.background = tpl.gradient;
-    card.innerHTML = `<span class="tpl-badge">${tpl.tag}</span><div class="tpl-meta"><strong>${tpl.name}</strong><small>${tpl.duration} • ${tpl.clipsNeeded} clips</small></div>`;
+    const stock = store.mediaMap.get(tpl.fallbackStock);
+    if (stock?.url) {
+      const vid = document.createElement('video');
+      vid.className = 'tpl-bg-vid';
+      vid.src = resolveAssetUrl(stock.url);
+      vid.autoplay = true;
+      vid.loop = true;
+      vid.muted = true;
+      vid.playsInline = true;
+      card.appendChild(vid);
+    }
+    const meta = document.createElement('div');
+    meta.innerHTML = `<span class="tpl-badge">${tpl.tag}</span><div class="tpl-meta" style="margin-top:16px;"><strong>${tpl.name}</strong><small>${tpl.duration} • ${tpl.clipsNeeded} clips</small></div>`;
+    card.appendChild(meta);
     const row = document.createElement('div');
     row.style.display = 'flex';
     row.style.gap = '6px';
     const useOwn = document.createElement('button');
     useOwn.className = 'tpl-use-btn';
-    useOwn.textContent = 'Pick Media';
+    useOwn.textContent = 'Use Media';
     useOwn.onclick = (e) => {
       e.stopPropagation();
       pendingTemplate = tpl;
@@ -365,7 +379,7 @@ function renderHomeTemplates() {
     const autoUse = document.createElement('button');
     autoUse.className = 'tpl-use-btn';
     autoUse.style.background = '#00e5ff';
-    autoUse.textContent = '1-Tap Demo';
+    autoUse.textContent = '1-Tap Studio';
     autoUse.onclick = (e) => {
       e.stopPropagation();
       if (applyTemplateToProject(tpl, [])) {
@@ -402,7 +416,7 @@ els.playBtn.onclick = () => {
   }
   store.isPlaying = !store.isPlaying;
   if (!store.isPlaying) pauseAllMedia();
-  els.playBtn.textContent = store.isPlaying ? '⏸' : '▶';
+  els.playBtn.innerHTML = svgIcon(store.isPlaying ? 'pause' : 'play', 18);
   compositor.renderFrame();
 };
 
@@ -462,11 +476,17 @@ els.filePicker.addEventListener('change', async (e) => {
 
 // Bootstrap
 async function init() {
+  document.querySelectorAll('.ico-slot[data-icon]').forEach((el) => {
+    el.innerHTML = svgIcon(el.dataset.icon, 18);
+  });
+
   try {
     const manifestRes = await fetch('packs/manifest.json');
     if (manifestRes.ok) {
       const pack = await manifestRes.json();
       if (Array.isArray(pack.items)) syncMediaLibrary(pack.items);
+      if (Array.isArray(pack.stickers)) store.stickerLibrary = pack.stickers;
+      if (Array.isArray(pack.fonts)) store.fontLibrary = pack.fonts;
     }
   } catch {
     // offline fallback if manifest absent

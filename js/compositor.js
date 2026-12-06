@@ -12,6 +12,27 @@ import {
 const videoPool = new Map();
 const imagePool = new Map();
 const audioPool = new Map();
+const stickerImgPool = new Map();
+
+const FONT_CSS_MAP = {
+  modern: 'CutNovaModern, sans-serif',
+  serif: 'CutNovaSerif, serif',
+  script: 'CutNovaScript, cursive',
+  mono: 'CutNovaMono, monospace',
+  comic: 'CutNovaComic, sans-serif',
+  hindi: 'CutNovaHindi, sans-serif',
+};
+
+function getStickerImg(url) {
+  let img = stickerImgPool.get(url);
+  if (!img) {
+    img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = resolveAssetUrl(url);
+    stickerImgPool.set(url, img);
+  }
+  return img;
+}
 
 function getVideoEl(media) {
   let el = videoPool.get(media.id);
@@ -323,32 +344,81 @@ export class Compositor {
       }
       if (src) {
         const h = (w * sh) / sw;
+        const x0 = cx - w / 2;
+        const y0 = cy - h / 2;
         ctx.save();
-        if (pip.chromaGreen) {
-          drawChromaKeyed(ctx, src, cx - w / 2, cy - h / 2, w, h);
-        } else {
-          ctx.drawImage(src, cx - w / 2, cy - h / 2, w, h);
+        ctx.globalAlpha = Math.max(0.1, Math.min(1, Number(pip.opacity ?? 1)));
+        if (pip.blend === 'screen') ctx.globalCompositeOperation = 'screen';
+        if (pip.mask === 'circle') {
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.min(w, h) / 2, 0, Math.PI * 2);
+          ctx.clip();
+        } else if (pip.mask === 'rounded') {
+          ctx.beginPath();
+          ctx.roundRect(x0, y0, w, h, 18);
+          ctx.clip();
         }
-        if (store.selected?.type === 'pip' && store.selected.id === pip.id) {
-          ctx.strokeStyle = '#00e5ff';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(cx - w / 2, cy - h / 2, w, h);
+        if (pip.chromaGreen) {
+          drawChromaKeyed(ctx, src, x0, y0, w, h);
+        } else {
+          ctx.drawImage(src, x0, y0, w, h);
         }
         ctx.restore();
+        if (store.selected?.type === 'pip' && store.selected.id === pip.id) {
+          ctx.save();
+          ctx.strokeStyle = '#00e5ff';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x0, y0, w, h);
+          ctx.restore();
+        }
       }
     }
 
-    // Text & Sticker Overlays
+    // Text & Graphic/Emoji Sticker Overlays
     const scaleFactor = cw / 720;
     const drawOverlayText = (item, isSticker) => {
-      if (t < Number(item.start || 0) || t > Number(item.end || 0)) return;
-      const txt = String(item.text || '').trim();
-      if (!txt) return;
-      const fs = Math.round(Number(item.fontSize || (isSticker ? 78 : 46)) * scaleFactor * Number(item.scale || 1));
+      const startT = Number(item.start || 0);
+      const endT = Number(item.end || 0);
+      if (t < startT || t > endT) return;
       const cx = cw * Number(item.x ?? 0.5);
       const cy = ch * Number(item.y ?? (isSticker ? 0.35 : 0.78));
+
+      if (isSticker && item.imageUrl) {
+        const img = getStickerImg(item.imageUrl);
+        if (img.complete && img.naturalWidth > 0) {
+          const sw = cw * 0.46 * Number(item.scale || 1);
+          const sh = sw * (img.naturalHeight / img.naturalWidth);
+          ctx.save();
+          ctx.drawImage(img, cx - sw / 2, cy - sh / 2, sw, sh);
+          if (store.selected?.id === item.id) {
+            ctx.strokeStyle = '#00e5ff';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(cx - sw / 2 - 4, cy - sh / 2 - 4, sw + 8, sh + 8);
+          }
+          ctx.restore();
+        }
+        return;
+      }
+
+      let txt = String(item.text || '').trim();
+      if (!txt) return;
+      const elapsed = t - startT;
+      if (item.animIn === 'typewriter' && elapsed < 1.2) {
+        txt = txt.slice(0, Math.max(1, Math.ceil((elapsed / 1.2) * txt.length)));
+      }
+      let popScale = 1;
+      let slideDy = 0;
+      let alpha = Math.max(0.1, Math.min(1, Number(item.opacity ?? 1)));
+      if (item.animIn === 'pop' && elapsed < 0.25) popScale = 0.65 + (elapsed / 0.25) * 0.35;
+      else if (item.animIn === 'slide_up' && elapsed < 0.35) slideDy = (1 - elapsed / 0.35) * 28;
+      else if (item.animIn === 'fade' && elapsed < 0.4) alpha *= elapsed / 0.4;
+
+      const fs = Math.round(Number(item.fontSize || (isSticker ? 78 : 46)) * scaleFactor * Number(item.scale || 1) * popScale);
       ctx.save();
-      ctx.font = `700 ${fs}px sans-serif`;
+      ctx.globalAlpha = alpha;
+      const fontStack = FONT_CSS_MAP[item.fontFamily || 'modern'] || 'sans-serif';
+      ctx.font = `700 ${fs}px ${fontStack}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const lines = txt.split('\n');
@@ -357,16 +427,16 @@ export class Compositor {
       const boxW = maxW + fs * 0.7;
       const boxH = lines.length * lh + fs * 0.45;
       const rx = cx - boxW / 2;
-      const ry = cy - boxH / 2;
+      const ry = cy + slideDy - boxH / 2;
 
       if (!isSticker) {
         if (item.style === 'box' || item.bgColor) {
-          ctx.fillStyle = item.bgColor || 'rgba(0,0,0,0.8)';
+          ctx.fillStyle = item.bgColor || 'rgba(0,0,0,0.82)';
           ctx.beginPath();
           ctx.roundRect(rx, ry, boxW, boxH, fs * 0.25);
           ctx.fill();
         } else if (item.style === 'neon') {
-          ctx.fillStyle = 'rgba(10,14,24,0.75)';
+          ctx.fillStyle = 'rgba(10,14,24,0.78)';
           ctx.strokeStyle = '#00e5ff';
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -374,18 +444,26 @@ export class Compositor {
           ctx.fill();
           ctx.stroke();
         } else if (item.style === 'karaoke') {
-          ctx.fillStyle = 'rgba(254,44,85,0.88)';
+          ctx.fillStyle = 'rgba(254,44,85,0.9)';
           ctx.beginPath();
           ctx.roundRect(rx, ry, boxW, boxH, fs * 0.22);
           ctx.fill();
+        } else if (item.style === 'gold') {
+          ctx.fillStyle = 'rgba(28,18,6,0.85)';
+          ctx.strokeStyle = '#ffcc33';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(rx, ry, boxW, boxH, fs * 0.25);
+          ctx.fill();
+          ctx.stroke();
         }
       }
 
-      ctx.fillStyle = item.color || (item.style === 'neon' ? '#00f0ff' : '#ffffff');
-      ctx.strokeStyle = '#000000';
+      ctx.fillStyle = item.color || (item.style === 'neon' ? '#00f0ff' : item.style === 'gold' ? '#ffd60a' : '#ffffff');
+      ctx.strokeStyle = item.strokeColor || '#000000';
       ctx.lineWidth = Math.max(2, fs * 0.1);
       lines.forEach((ln, idx) => {
-        const ty = cy - ((lines.length - 1) * lh) / 2 + idx * lh;
+        const ty = cy + slideDy - ((lines.length - 1) * lh) / 2 + idx * lh;
         if (!isSticker) ctx.strokeText(ln, cx, ty);
         ctx.fillText(ln, cx, ty);
       });
